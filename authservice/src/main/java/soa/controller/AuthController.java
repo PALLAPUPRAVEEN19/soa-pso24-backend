@@ -5,12 +5,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
 import soa.dto.AuthResponseDTO;
-import soa.entity.Users;
+import soa.dto.LoginRequestDTO;
+import soa.dto.RegisterRequestDTO;
 import soa.service.AuthService;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -23,25 +23,15 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<String>> register(@RequestBody Users user) {
-
+    public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody RegisterRequestDTO user) {
         String msg = service.register(user);
-
-        if ("User already exists".equalsIgnoreCase(msg)) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error(msg));
-        }
-
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("User registered successfully", msg));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthResponseDTO>> login(@RequestBody Map<String, String> req) {
-        String email = req.get("email") != null ? req.get("email") : req.get("userEmail");
-        String password = req.get("password");
-
-        AuthResponseDTO authResponse = service.login(email, password);
+    public ResponseEntity<ApiResponse<AuthResponseDTO>> login(@Valid @RequestBody LoginRequestDTO req) {
+        AuthResponseDTO authResponse = service.login(req.getEmail(), req.getPassword());
 
         if (authResponse == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

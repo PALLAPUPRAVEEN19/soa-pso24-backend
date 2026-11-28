@@ -12,6 +12,7 @@ import soa.dto.ServiceRecordDTO;
 import soa.entity.ServiceRecord;
 import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 import soa.repository.ServiceRecordRepository;
 
 @Service
@@ -55,9 +56,12 @@ public class ServiceRecordService {
         try {
             logger.info("Triggering downstream invoice generation for serviceRecordId: {}", saved.getRecordId());
             billingClient.generateInvoice(saved.getRecordId(), jwtToken);
+        } catch (ServiceUnavailableException ex) {
+            logger.error("Failed to generate invoice for serviceRecordId {}: {}", saved.getRecordId(), ex.getMessage());
+            throw ex;
         } catch (Exception ex) {
             logger.error("Failed to generate invoice for serviceRecordId {}: {}", saved.getRecordId(), ex.getMessage(), ex);
-            throw new BadRequestException("Service record created, but downstream invoice generation failed: " + ex.getMessage());
+            throw new ServiceUnavailableException("Service record created, but downstream invoice generation failed: " + ex.getMessage());
         }
 
         return saved;

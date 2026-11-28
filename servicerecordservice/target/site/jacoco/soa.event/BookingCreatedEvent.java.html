@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingCreatedEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">servicerecordservice</a> &gt; <a href="index.source.html" class="el_package">soa.event</a> &gt; <span class="el_source">BookingCreatedEvent.java</span></div><h1>BookingCreatedEvent.java</h1><pre class="source lang-java linenums">package soa.event;
+
+public class BookingCreatedEvent {
+
+    private Long bookingId;
+    private String userEmail;
+    private String vehicleNumber;
+    private String serviceType;
+    private String date;
+
+<span class="nc" id="L11">    public BookingCreatedEvent() {}</span>
+
+<span class="nc" id="L13">    public BookingCreatedEvent(Long bookingId, String userEmail, String vehicleNumber, String serviceType, String date) {</span>
+<span class="nc" id="L14">        this.bookingId = bookingId;</span>
+<span class="nc" id="L15">        this.userEmail = userEmail;</span>
+<span class="nc" id="L16">        this.vehicleNumber = vehicleNumber;</span>
+<span class="nc" id="L17">        this.serviceType = serviceType;</span>
+<span class="nc" id="L18">        this.date = date;</span>
+<span class="nc" id="L19">    }</span>
+
+    public Long getBookingId() {
+<span class="nc" id="L22">        return bookingId;</span>
+    }
+
+    public void setBookingId(Long bookingId) {
+<span class="nc" id="L26">        this.bookingId = bookingId;</span>
+<span class="nc" id="L27">    }</span>
+
+    public String getUserEmail() {
+<span class="nc" id="L30">        return userEmail;</span>
+    }
+
+    public void setUserEmail(String userEmail) {
+<span class="nc" id="L34">        this.userEmail = userEmail;</span>
+<span class="nc" id="L35">    }</span>
+
+    public String getVehicleNumber() {
+<span class="nc" id="L38">        return vehicleNumber;</span>
+    }
+
+    public void setVehicleNumber(String vehicleNumber) {
+<span class="nc" id="L42">        this.vehicleNumber = vehicleNumber;</span>
+<span class="nc" id="L43">    }</span>
+
+    public String getServiceType() {
+<span class="nc" id="L46">        return serviceType;</span>
+    }
+
+    public void setServiceType(String serviceType) {
+<span class="nc" id="L50">        this.serviceType = serviceType;</span>
+<span class="nc" id="L51">    }</span>
+
+    public String getDate() {
+<span class="nc" id="L54">        return date;</span>
+    }
+
+    public void setDate(String date) {
+<span class="nc" id="L58">        this.date = date;</span>
+<span class="nc" id="L59">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -36,6 +36,7 @@ public class BookingClient {
 
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(java.time.Duration.ofSeconds(4))
                     .block();
 
             if (response != null && response.containsKey("data") && response.get("data") instanceof List) {

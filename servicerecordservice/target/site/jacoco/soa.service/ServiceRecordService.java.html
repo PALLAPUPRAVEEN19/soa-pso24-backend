@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServiceRecordService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">servicerecordservice</a> &gt; <a href="index.source.html" class="el_package">soa.service</a> &gt; <span class="el_source">ServiceRecordService.java</span></div><h1>ServiceRecordService.java</h1><pre class="source lang-java linenums">package soa.service;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import soa.client.BillingClient;
+import soa.dto.ServiceRecordDTO;
+import soa.entity.ServiceRecord;
+import soa.exception.BadRequestException;
+import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
+import soa.repository.ServiceRecordRepository;
+
+@Service
+public class ServiceRecordService {
+
+<span class="fc" id="L21">    private static final Logger logger = LoggerFactory.getLogger(ServiceRecordService.class);</span>
+
+    private final ServiceRecordRepository repository;
+    private final BillingClient billingClient;
+    private final soa.client.BookingClient bookingClient;
+
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L28">    public ServiceRecordService(ServiceRecordRepository repository, BillingClient billingClient, soa.client.BookingClient bookingClient) {</span>
+<span class="fc" id="L29">        this.repository = repository;</span>
+<span class="fc" id="L30">        this.billingClient = billingClient;</span>
+<span class="fc" id="L31">        this.bookingClient = bookingClient;</span>
+<span class="fc" id="L32">    }</span>
+
+    public ServiceRecordService(ServiceRecordRepository repository, BillingClient billingClient) {
+<span class="nc" id="L35">        this(repository, billingClient, null);</span>
+<span class="nc" id="L36">    }</span>
+
+    public ServiceRecord createRecord(ServiceRecordDTO dto, String jwtToken) {
+<span class="fc" id="L39">        logger.info(&quot;Creating service record for vehicle ID: {}, booking ID: {}&quot;, dto.getVehicleId(), dto.getBookingId());</span>
+
+<span class="fc" id="L41">        ServiceRecord record = new ServiceRecord();</span>
+<span class="fc" id="L42">        record.setVehicleId(dto.getVehicleId());</span>
+<span class="fc" id="L43">        record.setBookingId(dto.getBookingId());</span>
+<span class="fc" id="L44">        record.setTechnicianId(dto.getTechnicianId());</span>
+<span class="fc" id="L45">        record.setWorkPerformed(dto.getWorkPerformed());</span>
+<span class="fc" id="L46">        record.setPartsUsed(dto.getPartsUsed());</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        record.setServiceDetails(dto.getServiceDetails() != null ? dto.getServiceDetails() : dto.getWorkPerformed());</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        record.setServiceDate(dto.getServiceDate() != null ? dto.getServiceDate() : LocalDate.now());</span>
+<span class="fc" id="L49">        record.setTechnicianName(dto.getTechnicianName());</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        record.setStatus(dto.getStatus() != null ? dto.getStatus() : &quot;PENDING&quot;);</span>
+<span class="fc" id="L51">        record.setMileage(dto.getMileage());</span>
+
+<span class="fc" id="L53">        ServiceRecord saved = repository.save(record);</span>
+<span class="fc" id="L54">        logger.info(&quot;Service record saved with ID: {}&quot;, saved.getRecordId());</span>
+
+        try {
+<span class="fc" id="L57">            logger.info(&quot;Triggering downstream invoice generation for serviceRecordId: {}&quot;, saved.getRecordId());</span>
+<span class="fc" id="L58">            billingClient.generateInvoice(saved.getRecordId(), jwtToken);</span>
+<span class="nc" id="L59">        } catch (ServiceUnavailableException ex) {</span>
+<span class="nc" id="L60">            logger.error(&quot;Failed to generate invoice for serviceRecordId {}: {}&quot;, saved.getRecordId(), ex.getMessage());</span>
+<span class="nc" id="L61">            throw ex;</span>
+<span class="fc" id="L62">        } catch (Exception ex) {</span>
+<span class="fc" id="L63">            logger.error(&quot;Failed to generate invoice for serviceRecordId {}: {}&quot;, saved.getRecordId(), ex.getMessage(), ex);</span>
+<span class="fc" id="L64">            throw new ServiceUnavailableException(&quot;Service record created, but downstream invoice generation failed: &quot; + ex.getMessage());</span>
+<span class="fc" id="L65">        }</span>
+
+<span class="fc" id="L67">        return saved;</span>
+    }
+
+    public ServiceRecord createRecord(ServiceRecordDTO dto) {
+<span class="nc" id="L71">        return createRecord(dto, null);</span>
+    }
+
+    public List&lt;ServiceRecord&gt; getAllRecords(String email, String role, String jwtToken) {
+<span class="fc" id="L75">        logger.info(&quot;Fetching service records for email: {}, role: {}&quot;, email, role);</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        if (role != null) {</span>
+<span class="fc" id="L77">            String normalizedRole = role.toUpperCase().replace(&quot;ROLE_&quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (&quot;ADMIN&quot;.equals(normalizedRole)) {</span>
+<span class="fc" id="L79">                return repository.findAll();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            } else if (&quot;TECHNICIAN&quot;.equals(normalizedRole)) {</span>
+<span class="fc" id="L81">                List&lt;ServiceRecord&gt; byTechName = repository.findByTechnicianName(email);</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                if (!byTechName.isEmpty()) {</span>
+<span class="fc" id="L83">                    return byTechName;</span>
+                }
+<span class="nc" id="L85">                return repository.findAll();</span>
+<span class="pc bpc" id="L86" title="3 of 4 branches missed.">            } else if (&quot;CUSTOMER&quot;.equals(normalizedRole) || &quot;USER&quot;.equals(normalizedRole)) {</span>
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">                if (bookingClient != null &amp;&amp; jwtToken != null) {</span>
+<span class="fc" id="L88">                    List&lt;java.util.Map&lt;String, Object&gt;&gt; userBookings = bookingClient.getUserBookings(jwtToken);</span>
+<span class="fc" id="L89">                    List&lt;Long&gt; bookingIds = userBookings.stream()</span>
+<span class="fc" id="L90">                            .map(b -&gt; b.get(&quot;id&quot;))</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                            .filter(id -&gt; id != null)</span>
+<span class="fc" id="L92">                            .map(id -&gt; Long.valueOf(id.toString()))</span>
+<span class="fc" id="L93">                            .toList();</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">                    if (!bookingIds.isEmpty()) {</span>
+<span class="fc" id="L95">                        return repository.findByBookingIdIn(bookingIds);</span>
+                    }
+<span class="nc" id="L97">                    return java.util.Collections.emptyList();</span>
+                }
+<span class="nc" id="L99">                return java.util.Collections.emptyList();</span>
+            }
+        }
+<span class="nc" id="L102">        return repository.findAll();</span>
+    }
+
+    public List&lt;ServiceRecord&gt; getAllRecords() {
+<span class="nc" id="L106">        return getAllRecords(null, &quot;ADMIN&quot;, null);</span>
+    }
+
+
+    public ServiceRecord getRecordById(Long id) {
+<span class="fc" id="L111">        return repository.findById(id)</span>
+<span class="fc" id="L112">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Service record not found with id: &quot; + id));</span>
+    }
+
+    public List&lt;ServiceRecord&gt; getRecordsByVehicleId(Long vehicleId) {
+<span class="fc" id="L116">        return repository.findByVehicleId(vehicleId);</span>
+    }
+
+    public ServiceRecord updateRecord(Long id, ServiceRecordDTO dto) {
+<span class="fc" id="L120">        logger.info(&quot;Updating service record ID: {}&quot;, id);</span>
+
+<span class="fc" id="L122">        ServiceRecord existing = repository.findById(id)</span>
+<span class="fc" id="L123">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Service record not found with id: &quot; + id));</span>
+
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (dto.getBookingId() != null) existing.setBookingId(dto.getBookingId());</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (dto.getVehicleId() != null) existing.setVehicleId(dto.getVehicleId());</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        if (dto.getTechnicianId() != null) existing.setTechnicianId(dto.getTechnicianId());</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (dto.getWorkPerformed() != null) existing.setWorkPerformed(dto.getWorkPerformed());</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        if (dto.getPartsUsed() != null) existing.setPartsUsed(dto.getPartsUsed());</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">        if (dto.getServiceDetails() != null) existing.setServiceDetails(dto.getServiceDetails());</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">        if (dto.getServiceDate() != null) existing.setServiceDate(dto.getServiceDate());</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        if (dto.getTechnicianName() != null) existing.setTechnicianName(dto.getTechnicianName());</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (dto.getStatus() != null) existing.setStatus(dto.getStatus());</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        if (dto.getMileage() != null) existing.setMileage(dto.getMileage());</span>
+
+<span class="fc" id="L136">        return repository.save(existing);</span>
+    }
+
+    public void deleteRecord(Long id) {
+<span class="fc" id="L140">        logger.info(&quot;Deleting service record ID: {}&quot;, id);</span>
+
+<span class="fc" id="L142">        ServiceRecord existing = repository.findById(id)</span>
+<span class="fc" id="L143">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Service record not found with id: &quot; + id));</span>
+
+<span class="fc" id="L145">        repository.delete(existing);</span>
+<span class="fc" id="L146">        logger.info(&quot;Record ID: {} deleted successfully&quot;, id);</span>
+<span class="fc" id="L147">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

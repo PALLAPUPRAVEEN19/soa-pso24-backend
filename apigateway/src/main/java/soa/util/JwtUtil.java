@@ -18,6 +18,16 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes());
     }
 
+    public String generateToken(String email, String role) {
+        return Jwts.builder()
+                .setSubject(email)
+                .claim("role", role)
+                .setIssuedAt(new java.util.Date())
+                .setExpiration(new java.util.Date(System.currentTimeMillis() + 1000 * 60 * 60))
+                .signWith(getSigningKey(), io.jsonwebtoken.SignatureAlgorithm.HS256)
+                .compact();
+    }
+
     // ✅ Validate token
     public boolean validateToken(String token) {
         try {

@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 
                 // ✅ VERY IMPORTANT (ALLOW GATEWAY & DIRECT AUTH)
-                .requestMatchers("/gateway/authservice/auth/**", "/auth/**", "/api/auth/**").permitAll()
+                .requestMatchers("/gateway/authservice/auth/**", "/auth/**", "/api/auth/login", "/api/auth/register").permitAll()
 
                 // 🔐 Role based
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -49,6 +49,21 @@ public class SecurityConfig {
 
                 // 🔒 Everything else
                 .anyRequest().authenticated()
+            )
+
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write(String.format("{\"success\":false,\"message\":\"%s\",\"data\":null,\"timestamp\":\"%s\"}",
+                            "Unauthorized: Full authentication is required to access this resource", java.time.LocalDateTime.now()));
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write(String.format("{\"success\":false,\"message\":\"%s\",\"data\":null,\"timestamp\":\"%s\"}",
+                            "Forbidden: Access is denied", java.time.LocalDateTime.now()));
+                })
             )
 
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

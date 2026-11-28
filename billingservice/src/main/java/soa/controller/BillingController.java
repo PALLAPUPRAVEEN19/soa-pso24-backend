@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
 import soa.dto.BillDTO;
@@ -27,6 +28,7 @@ public class BillingController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
     public ResponseEntity<ApiResponse<Bill>> createBill(@Valid @RequestBody BillDTO dto) {
         logger.info("POST /api/bills — Creating bill for booking ID: {}", dto.getBookingId());
         Bill bill = service.createBill(dto);
@@ -79,6 +81,7 @@ public class BillingController {
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Bill>> updateStatus(@PathVariable Long id,
                                                            @RequestBody java.util.Map<String, String> body) {
         String status = body.get("status");

@@ -17,10 +17,11 @@ import static org.mockito.Mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import soa.client.BillingClient;
+import soa.client.BookingClient;
 import soa.dto.ServiceRecordDTO;
 import soa.entity.ServiceRecord;
-import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 import soa.repository.ServiceRecordRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,6 +32,9 @@ public class ServiceRecordServiceTest {
 
     @Mock
     private BillingClient billingClient;
+
+    @Mock
+    private BookingClient bookingClient;
 
     @InjectMocks
     private ServiceRecordService serviceRecordService;
@@ -47,6 +51,7 @@ public class ServiceRecordServiceTest {
         record.setPartsUsed("Filter & Oil");
         record.setStatus("COMPLETED");
         record.setServiceDate(LocalDate.now());
+        record.setTechnicianName("tech@example.com");
     }
 
     @Test
@@ -67,7 +72,7 @@ public class ServiceRecordServiceTest {
     }
 
     @Test
-    void testCreateRecord_DownstreamBillingFailure_ThrowsBadRequest() {
+    void testCreateRecord_DownstreamBillingFailure_ThrowsServiceUnavailable() {
         ServiceRecordDTO dto = new ServiceRecordDTO();
         dto.setVehicleId(101L);
         dto.setBookingId(1L);
@@ -76,7 +81,7 @@ public class ServiceRecordServiceTest {
         doThrow(new RuntimeException("Billing service offline"))
                 .when(billingClient).generateInvoice(eq(10L), eq("jwt-token"));
 
-        assertThrows(BadRequestException.class, () -> {
+        assertThrows(ServiceUnavailableException.class, () -> {
             serviceRecordService.createRecord(dto, "jwt-token");
         });
     }
@@ -107,5 +112,78 @@ public class ServiceRecordServiceTest {
         List<ServiceRecord> records = serviceRecordService.getRecordsByVehicleId(101L);
 
         assertEquals(1, records.size());
+    }
+
+    @Test
+    void testUpdateRecord_Success() {
+        ServiceRecordDTO updateDTO = new ServiceRecordDTO();
+        updateDTO.setWorkPerformed("Full Inspection");
+        updateDTO.setStatus("IN_PROGRESS");
+
+        when(repository.findById(10L)).thenReturn(Optional.of(record));
+        when(repository.save(any(ServiceRecord.class))).thenReturn(record);
+
+        ServiceRecord updated = serviceRecordService.updateRecord(10L, updateDTO);
+
+        assertNotNull(updated);
+        verify(repository).save(record);
+    }
+
+    @Test
+    void testUpdateRecord_NotFound_ThrowsException() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> {
+            serviceRecordService.updateRecord(99L, new ServiceRecordDTO());
+        });
+    }
+
+    @Test
+    void testDeleteRecord_Success() {
+        when(repository.findById(10L)).thenReturn(Optional.of(record));
+
+        serviceRecordService.deleteRecord(10L);
+
+        verify(repository).delete(record);
+    }
+
+    @Test
+    void testDeleteRecord_NotFound_ThrowsException() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> {
+            serviceRecordService.deleteRecord(99L);
+        });
+    }
+
+    @Test
+    void testGetAllRecords_AdminRole_ReturnsAll() {
+        when(repository.findAll()).thenReturn(List.of(record));
+
+        List<ServiceRecord> list = serviceRecordService.getAllRecords("admin@precision.com", "ADMIN", "token");
+
+        assertEquals(1, list.size());
+        verify(repository).findAll();
+    }
+
+    @Test
+    void testGetAllRecords_TechnicianRole_ReturnsAssigned() {
+        when(repository.findByTechnicianName("tech@example.com")).thenReturn(List.of(record));
+
+        List<ServiceRecord> list = serviceRecordService.getAllRecords("tech@example.com", "TECHNICIAN", "token");
+
+        assertEquals(1, list.size());
+        verify(repository).findByTechnicianName("tech@example.com");
+    }
+
+    @Test
+    void testGetAllRecords_CustomerRole_ReturnsScopedRecords() {
+        when(bookingClient.getUserBookings("cust-token")).thenReturn(List.of(Map.of("id", 1L)));
+        when(repository.findByBookingIdIn(List.of(1L))).thenReturn(List.of(record));
+
+        List<ServiceRecord> list = serviceRecordService.getAllRecords("cust@example.com", "CUSTOMER", "cust-token");
+
+        assertEquals(1, list.size());
+        verify(repository).findByBookingIdIn(List.of(1L));
     }
 }

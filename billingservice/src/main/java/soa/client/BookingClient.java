@@ -1,5 +1,6 @@
 package soa.client;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -10,12 +11,14 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 
 @Component
 public class BookingClient {
 
     private static final Logger logger = LoggerFactory.getLogger(BookingClient.class);
     private static final String SERVICE_URL = "http://bookingservice";
+    private static final Duration TIMEOUT = Duration.ofSeconds(4);
 
     private final WebClient webClient;
 
@@ -36,6 +39,7 @@ public class BookingClient {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("[BookingClient] Booking fetched successfully");
             return response;
@@ -44,6 +48,9 @@ public class BookingClient {
         } catch (WebClientResponseException e) {
             logger.error("[BookingClient] Error fetching booking: {}", e.getMessage());
             throw new BadRequestException("Error fetching booking: " + e.getMessage());
+        } catch (Exception e) {
+            logger.error("[BookingClient] Downstream call to bookingservice failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Booking service unavailable: " + e.getMessage());
         }
     }
 
@@ -59,6 +66,7 @@ public class BookingClient {
 
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
 
             if (response != null && response.containsKey("data") && response.get("data") instanceof java.util.List) {

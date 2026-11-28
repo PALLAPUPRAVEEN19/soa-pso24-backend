@@ -1,5 +1,6 @@
 package soa.client;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -10,12 +11,14 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 
 @Component
 public class BillingClient {
 
     private static final Logger logger = LoggerFactory.getLogger(BillingClient.class);
     private static final String SERVICE_URL = "http://billingservice";
+    private static final Duration TIMEOUT = Duration.ofSeconds(4);
 
     private final WebClient webClient;
 
@@ -36,18 +39,19 @@ public class BillingClient {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("✅ [BillingClient] Invoice generated successfully via billingservice");
             return response;
         } catch (WebClientResponseException.NotFound e) {
             logger.error("❌ [BillingClient] Billing service endpoint not found: {}", e.getMessage());
             throw new ResourceNotFoundException("Billing service endpoint /api/invoices/generate/" + serviceRecordId + " not found");
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [BillingClient] Error from billingservice: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
             throw new BadRequestException("Error generating invoice from billing service: " + e.getResponseBodyAsString());
         } catch (Exception e) {
             logger.error("❌ [BillingClient] Downstream call to billingservice failed: {}", e.getMessage());
-            throw new BadRequestException("Downstream call to billingservice failed: " + e.getMessage());
+            throw new ServiceUnavailableException("Downstream call to billingservice failed: " + e.getMessage());
         }
     }
 }

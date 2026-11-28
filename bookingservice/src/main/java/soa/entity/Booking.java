@@ -12,7 +12,21 @@ public class Booking {
     private String userEmail;
     private String customerName;
     private String customerPhone;
+    private Long vehicleId;
     private String vehicleNumber;
+
+    @Column(name = "vehicle_name")
+    private String vehicleName;
+
+    @Column(name = "make")
+    private String make;
+
+    @Column(name = "model")
+    private String model;
+
+    @Column(name = "year")
+    private Integer year;
+
     private String serviceType;
     private String date;
     private String timeSlot;
@@ -62,6 +76,14 @@ public class Booking {
 
     public void setCustomerPhone(String customerPhone) {
         this.customerPhone = customerPhone;
+    }
+
+    public Long getVehicleId() {
+        return vehicleId;
+    }
+
+    public void setVehicleId(Long vehicleId) {
+        this.vehicleId = vehicleId;
     }
 
     public String getVehicleNumber() {
@@ -126,5 +148,37 @@ public class Booking {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getVehicleName() {
+        return vehicleName;
+    }
+
+    public void setVehicleName(String vehicleName) {
+        this.vehicleName = vehicleName;
+    }
+
+    public String getMake() {
+        return make;
+    }
+
+    public void setMake(String make) {
+        this.make = make;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public void setModel(String model) {
+        this.model = model;
+    }
+
+    public Integer getYear() {
+        return year;
+    }
+
+    public void setYear(Integer year) {
+        this.year = year;
     }
 }

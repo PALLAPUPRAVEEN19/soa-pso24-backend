@@ -3,7 +3,9 @@ package soa.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 public class BillDTO {
 
@@ -12,9 +14,12 @@ public class BillDTO {
 
     private Long recordId;
     private String customerName;
+
+    @NotBlank(message = "Vehicle number is required")
     private String vehicleNumber;
 
     @NotNull(message = "Amount is required")
+    @Positive(message = "Amount must be positive")
     private BigDecimal amount;
 
     private String status;

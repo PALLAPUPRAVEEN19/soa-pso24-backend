@@ -76,4 +76,22 @@ public class BookingChainIntegrationTest {
         assertEquals(new BigDecimal("150.00"), finalInvoice.get("totalAmount"));
         assertTrue(finalInvoice.get("lineItems").toString().contains("Full Transmission Service"));
     }
+
+    @Test
+    void testEndToEndBookingCompletionChain_DownstreamFailure_ThrowsServiceUnavailable() {
+        BookingRequestDTO requestDTO = new BookingRequestDTO();
+        requestDTO.setVehicleNumber("KA-09-" + System.currentTimeMillis());
+        requestDTO.setServiceType("Brake Replacement");
+        requestDTO.setDate(LocalDate.now().toString());
+
+        Booking createdBooking = bookingService.createBooking("testuser2@example.com", requestDTO);
+        assertNotNull(createdBooking);
+
+        when(recordClient.createRecord(anyMap(), eq("fail-jwt-token")))
+                .thenThrow(new soa.exception.ServiceUnavailableException("Servicerecord service is unavailable"));
+
+        assertThrows(soa.exception.ServiceUnavailableException.class, () -> {
+            bookingService.completeBooking(createdBooking.getId(), "fail-jwt-token");
+        });
+    }
 }

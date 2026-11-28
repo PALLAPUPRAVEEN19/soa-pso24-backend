@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Invoice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">billingservice</a> &gt; <a href="index.source.html" class="el_package">soa.entity</a> &gt; <span class="el_source">Invoice.java</span></div><h1>Invoice.java</h1><pre class="source lang-java linenums">package soa.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;invoices&quot;)
+public class Invoice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = &quot;invoice_id&quot;)
+    private Long invoiceId;
+
+    @Column(name = &quot;booking_id&quot;)
+    private Long bookingId;
+
+    @Column(name = &quot;vehicle_id&quot;)
+    private Long vehicleId;
+
+    @Column(name = &quot;service_record_id&quot;)
+    private Long serviceRecordId;
+
+    @Column(name = &quot;customer_name&quot;)
+    private String customerName;
+
+    @Column(name = &quot;vehicle_number&quot;)
+    private String vehicleNumber;
+
+    @Column(name = &quot;line_items&quot;, columnDefinition = &quot;TEXT&quot;)
+    private String lineItems;
+
+    @Column(name = &quot;total_amount&quot;, precision = 10, scale = 2)
+    private BigDecimal totalAmount;
+
+    @Column(name = &quot;status&quot;)
+    private String status;
+
+    @Column(name = &quot;generated_at&quot;)
+    private LocalDateTime generatedAt;
+
+<span class="fc" id="L43">    public Invoice() {}</span>
+
+<span class="fc" id="L45">    public Long getInvoiceId() { return invoiceId; }</span>
+<span class="fc" id="L46">    public void setInvoiceId(Long invoiceId) { this.invoiceId = invoiceId; }</span>
+
+<span class="fc" id="L48">    public Long getBookingId() { return bookingId; }</span>
+<span class="fc" id="L49">    public void setBookingId(Long bookingId) { this.bookingId = bookingId; }</span>
+
+<span class="fc" id="L51">    public Long getVehicleId() { return vehicleId; }</span>
+<span class="fc" id="L52">    public void setVehicleId(Long vehicleId) { this.vehicleId = vehicleId; }</span>
+
+<span class="fc" id="L54">    public Long getServiceRecordId() { return serviceRecordId; }</span>
+<span class="fc" id="L55">    public void setServiceRecordId(Long serviceRecordId) { this.serviceRecordId = serviceRecordId; }</span>
+
+<span class="fc" id="L57">    public String getCustomerName() { return customerName; }</span>
+<span class="fc" id="L58">    public void setCustomerName(String customerName) { this.customerName = customerName; }</span>
+
+<span class="fc" id="L60">    public String getVehicleNumber() { return vehicleNumber; }</span>
+<span class="fc" id="L61">    public void setVehicleNumber(String vehicleNumber) { this.vehicleNumber = vehicleNumber; }</span>
+
+<span class="fc" id="L63">    public String getLineItems() { return lineItems; }</span>
+<span class="fc" id="L64">    public void setLineItems(String lineItems) { this.lineItems = lineItems; }</span>
+
+<span class="fc" id="L66">    public BigDecimal getTotalAmount() { return totalAmount; }</span>
+<span class="fc" id="L67">    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }</span>
+
+<span class="fc" id="L69">    public String getStatus() { return status; }</span>
+<span class="fc" id="L70">    public void setStatus(String status) { this.status = status; }</span>
+
+<span class="fc" id="L72">    public LocalDateTime getGeneratedAt() { return generatedAt; }</span>
+<span class="fc" id="L73">    public void setGeneratedAt(LocalDateTime generatedAt) { this.generatedAt = generatedAt; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -41,6 +41,10 @@ public class InvoiceService {
             recordData = (Map<String, Object>) recordResponse.get("data");
         }
 
+        if (recordData == null) {
+            throw new ResourceNotFoundException("Service record not found with id: " + serviceRecordId);
+        }
+
         Long vehicleId = recordData.get("vehicleId") != null ? Long.valueOf(recordData.get("vehicleId").toString()) : null;
         Long bookingId = recordData.get("bookingId") != null ? Long.valueOf(recordData.get("bookingId").toString()) : null;
         String workPerformed = recordData.get("workPerformed") != null ? recordData.get("workPerformed").toString() : "General Maintenance";
@@ -96,5 +100,10 @@ public class InvoiceService {
     public List<Invoice> getInvoicesByVehicleId(Long vehicleId) {
         logger.info("[InvoiceService] Fetching invoices for vehicle ID: {}", vehicleId);
         return repository.findByVehicleId(vehicleId);
+    }
+
+    public List<Invoice> getAllInvoices() {
+        logger.info("[InvoiceService] Fetching all invoices");
+        return repository.findAll();
     }
 }

@@ -1,0 +1,1034 @@
+{
+	"info": {
+		"_postman_id": "7a9b1c2d-3e4f-5a6b-7c8d-9e0f1a2b3c4d",
+		"name": "Garage Management System - Full API Suite",
+		"description": "Comprehensive Postman collection for testing the Precision Auto Garage Management System SOA microservices architecture.\n\nIncludes:\n- Direct Service Endpoints (8081, 8082, 8083, 8084)\n- API Gateway Endpoints (8010 / 8080)\n- Happy Path End-to-End Orchestration\n- Role-Based Access Control (Admin, Customer, Technician)\n- Negative Error Handling Cases (400, 401, 403, 404, 503)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "gatewayUrl",
+			"value": "http://localhost:8010",
+			"type": "string"
+		},
+		{
+			"key": "authServiceUrl",
+			"value": "http://localhost:8081",
+			"type": "string"
+		},
+		{
+			"key": "bookingServiceUrl",
+			"value": "http://localhost:8082",
+			"type": "string"
+		},
+		{
+			"key": "recordServiceUrl",
+			"value": "http://localhost:8083",
+			"type": "string"
+		},
+		{
+			"key": "billingServiceUrl",
+			"value": "http://localhost:8084",
+			"type": "string"
+		},
+		{
+			"key": "adminToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "customerToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "techToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "createdBookingId",
+			"value": "16",
+			"type": "string"
+		},
+		{
+			"key": "createdVehicleId",
+			"value": "100",
+			"type": "string"
+		},
+		{
+			"key": "createdRecordId",
+			"value": "8",
+			"type": "string"
+		},
+		{
+			"key": "createdBillId",
+			"value": "1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Authentication Service (authservice)",
+			"item": [
+				{
+					"name": "1.1 Login as Admin (Seed User)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"pm.test(\"Status is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (jsonData.data && jsonData.data.token) {",
+									"    pm.collectionVariables.set(\"adminToken\", jsonData.data.token);",
+									"    console.log(\"Saved adminToken: \" + jsonData.data.token);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"admin@precisionauto.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/login",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"description": "Authenticates as the default seeded administrator and extracts JWT Bearer token into {{adminToken}}."
+					}
+				},
+				{
+					"name": "1.2 Register New Customer",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userEmail\": \"kunal.verma@example.com\",\n  \"password\": \"Customer@123\",\n  \"fullName\": \"Kunal Verma\",\n  \"phone\": \"+919876500001\",\n  \"role\": \"CUSTOMER\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/register",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"register"
+							]
+						},
+						"description": "Registers a new customer account in authservice with BCrypt salted password."
+					}
+				},
+				{
+					"name": "1.3 Login as Customer",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"pm.test(\"Status is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (jsonData.data && jsonData.data.token) {",
+									"    pm.collectionVariables.set(\"customerToken\", jsonData.data.token);",
+									"    console.log(\"Saved customerToken: \" + jsonData.data.token);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"kunal.verma@example.com\",\n  \"password\": \"Customer@123\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/login",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"description": "Logs in the newly created customer and saves token to {{customerToken}}."
+					}
+				},
+				{
+					"name": "1.4 Login as Seeded Technician",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"pm.test(\"Status is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (jsonData.data && jsonData.data.token) {",
+									"    pm.collectionVariables.set(\"techToken\", jsonData.data.token);",
+									"    console.log(\"Saved techToken: \" + jsonData.data.token);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"rajesh.tech@precisionauto.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/login",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"description": "Authenticates as seeded technician Rajesh Kumar (ID 42) and stores token in {{techToken}}."
+					}
+				},
+				{
+					"name": "1.5 Test JWT Auth Endpoint (/test)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/test",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"test"
+							]
+						},
+						"description": "Validates that JWT authentication filter extracts identity and grants access."
+					}
+				},
+				{
+					"name": "1.6 Admin Role Test (/api/admin/test)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/admin/test",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"admin",
+								"test"
+							]
+						},
+						"description": "Tests admin role enforcement."
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Booking Service (bookingservice)",
+			"item": [
+				{
+					"name": "2.1 Register Vehicle (Customer)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData.data && jsonData.data.id) {",
+									"    pm.collectionVariables.set(\"createdVehicleId\", jsonData.data.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{customerToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"vehicleNumber\": \"KA-05-MM-9999\",\n  \"model\": \"Hyundai Creta 1.5 SX\",\n  \"year\": 2023\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/vehicles",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"vehicles"
+							]
+						},
+						"description": "Registers a new customer vehicle. Email is automatically extracted from JWT."
+					}
+				},
+				{
+					"name": "2.2 Get Vehicles (Customer View)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{customerToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/vehicles",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"vehicles"
+							]
+						},
+						"description": "Returns vehicles registered by current customer."
+					}
+				},
+				{
+					"name": "2.3 Create Booking (Customer)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData.data && jsonData.data.id) {",
+									"    pm.collectionVariables.set(\"createdBookingId\", jsonData.data.id);",
+									"    console.log(\"Saved createdBookingId: \" + jsonData.data.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{customerToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"vehicleNumber\": \"KA-05-MM-9999\",\n  \"customerName\": \"Kunal Verma\",\n  \"customerPhone\": \"+919876500001\",\n  \"serviceType\": \"Comprehensive Maintenance\",\n  \"date\": \"2026-11-15\",\n  \"timeSlot\": \"10:00 AM\",\n  \"cost\": 5500.00,\n  \"technicianId\": 42,\n  \"technicianName\": \"Rajesh Kumar\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings"
+							]
+						},
+						"description": "Creates a service booking scheduled for maintenance."
+					}
+				},
+				{
+					"name": "2.4 Get All Bookings (Role Scoped)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings"
+							]
+						},
+						"description": "Admin fetches all bookings across all customers and technicians."
+					}
+				},
+				{
+					"name": "2.5 Update Booking Details",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"vehicleNumber\": \"KA-05-MM-9999\",\n  \"customerName\": \"Kunal Verma\",\n  \"customerPhone\": \"+919876500001\",\n  \"serviceType\": \"Comprehensive Maintenance + AC Flush\",\n  \"date\": \"2026-11-15\",\n  \"timeSlot\": \"11:30 AM\",\n  \"cost\": 7200.00,\n  \"technicianId\": 42,\n  \"technicianName\": \"Rajesh Kumar\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings/{{createdBookingId}}",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings",
+								"{{createdBookingId}}"
+							]
+						},
+						"description": "Updates booking schedule and cost."
+					}
+				},
+				{
+					"name": "2.6 Complete Booking (Triggers Cascaded Record & Bill Creation)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{techToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings/{{createdBookingId}}/complete",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings",
+								"{{createdBookingId}}",
+								"complete"
+							]
+						},
+						"description": "CRITICAL SOA TEST: Sets status to 'Completed' in bookingservice and uses @LoadBalanced WebClient to trigger POST /api/records on servicerecordservice, which in turn calls billingservice to generate an invoice."
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Service Record Service (servicerecordservice)",
+			"item": [
+				{
+					"name": "3.1 Get All Service Records",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/servicerecordservice/api/records",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"servicerecordservice",
+								"api",
+								"records"
+							]
+						},
+						"description": "Fetches all recorded service history."
+					}
+				},
+				{
+					"name": "3.2 Get Record By ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/servicerecordservice/api/records/8",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"servicerecordservice",
+								"api",
+								"records",
+								"8"
+							]
+						},
+						"description": "Fetches specific service record by its ID."
+					}
+				},
+				{
+					"name": "3.3 Manually Create Service Record (Technician/Admin)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData.data && jsonData.data.recordId) {",
+									"    pm.collectionVariables.set(\"createdRecordId\", jsonData.data.recordId);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{techToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bookingId\": 16,\n  \"vehicleId\": 100,\n  \"technicianId\": 42,\n  \"workPerformed\": \"Full multi-point check, synthetic engine oil replaced, brake pads checked\",\n  \"partsUsed\": \"5W-30 Synthetic 4L, Oil Filter, Windshield Wiper Fluid\",\n  \"serviceDetails\": \"Standard 20k milestone service\",\n  \"serviceDate\": \"2026-10-30\",\n  \"technicianName\": \"Rajesh Kumar\",\n  \"mileage\": \"21,500 km\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/servicerecordservice/api/records",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"servicerecordservice",
+								"api",
+								"records"
+							]
+						},
+						"description": "Technician manually creates a service record."
+					}
+				},
+				{
+					"name": "3.4 Update Service Record",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{techToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bookingId\": 16,\n  \"vehicleId\": 100,\n  \"technicianId\": 42,\n  \"workPerformed\": \"Full multi-point check, synthetic engine oil replaced, spark plugs replaced\",\n  \"partsUsed\": \"5W-30 Synthetic 4L, Oil Filter, NGK Spark Plugs\",\n  \"serviceDetails\": \"Standard 20k milestone service completed\",\n  \"serviceDate\": \"2026-10-30\",\n  \"technicianName\": \"Rajesh Kumar\",\n  \"mileage\": \"21,500 km\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/servicerecordservice/api/records/{{createdRecordId}}",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"servicerecordservice",
+								"api",
+								"records",
+								"{{createdRecordId}}"
+							]
+						},
+						"description": "Updates work performed and parts used."
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Billing & Invoice Service (billingservice)",
+			"item": [
+				{
+					"name": "4.1 Get All Bills (Admin)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills"
+							]
+						},
+						"description": "Fetches all bills across the system."
+					}
+				},
+				{
+					"name": "4.2 Create Bill (Admin / Technician)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData.data && jsonData.data.billId) {",
+									"    pm.collectionVariables.set(\"createdBillId\", jsonData.data.billId);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bookingId\": 16,\n  \"customerEmail\": \"aarav.sharma@example.com\",\n  \"vehicleNumber\": \"KA-01-AB-1234\",\n  \"amount\": 3500.00,\n  \"paymentMethod\": \"CREDIT_CARD\",\n  \"paymentStatus\": \"PENDING\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills"
+							]
+						},
+						"description": "Creates a bill directly in billingservice."
+					}
+				},
+				{
+					"name": "4.3 Pay Bill (/pay)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{customerToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills/{{createdBillId}}/pay",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills",
+								"{{createdBillId}}",
+								"pay"
+							]
+						},
+						"description": "Simulates payment processing and transitions status to PAID."
+					}
+				},
+				{
+					"name": "4.4 Update Bill Status (Admin Only)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"PAID\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills/{{createdBillId}}/status",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills",
+								"{{createdBillId}}",
+								"status"
+							]
+						},
+						"description": "Admin manually updates bill status."
+					}
+				},
+				{
+					"name": "4.5 Generate Invoice from Service Record",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/invoices/generate/8",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"invoices",
+								"generate",
+								"8"
+							]
+						},
+						"description": "Generates a detailed invoice for completed service record 8."
+					}
+				},
+				{
+					"name": "4.6 Get Invoices By Vehicle ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/invoices/vehicle/100",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"invoices",
+								"vehicle",
+								"100"
+							]
+						},
+						"description": "Fetches all invoices generated for vehicle ID 100."
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Negative & Error Handling Test Cases",
+			"item": [
+				{
+					"name": "5.1 Validation Error 400 - Blank Email on Register",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userEmail\": \"\",\n  \"password\": \"short\",\n  \"fullName\": \"\",\n  \"role\": \"CUSTOMER\"\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/auth/register",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"auth",
+								"register"
+							]
+						},
+						"description": "Expected: 400 Bad Request with field-level validation errors map in data."
+					}
+				},
+				{
+					"name": "5.2 Validation Error 400 - Negative Amount on Bill Creation",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"bookingId\": 10,\n  \"vehicleNumber\": \"KA-01-AB-1234\",\n  \"amount\": -500.00\n}"
+						},
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills"
+							]
+						},
+						"description": "Expected: 400 Bad Request with validation message: 'Amount must be positive'."
+					}
+				},
+				{
+					"name": "5.3 Unauthorized 401 - Missing Token on Protected Endpoint",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings"
+							]
+						},
+						"description": "Expected: 401 Unauthorized JSON ApiResponse."
+					}
+				},
+				{
+					"name": "5.4 Unauthorized 401 - Invalid Token on Protected Endpoint",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer invalid.jwt.token.here"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/bookingservice/api/bookings",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"bookingservice",
+								"api",
+								"bookings"
+							]
+						},
+						"description": "Expected: 401 Unauthorized JSON ApiResponse."
+					}
+				},
+				{
+					"name": "5.5 Forbidden 403 - Customer Attempting Admin Endpoint",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{customerToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/authservice/api/admin/test",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"authservice",
+								"api",
+								"admin",
+								"test"
+							]
+						},
+						"description": "Expected: 403 Forbidden JSON ApiResponse."
+					}
+				},
+				{
+					"name": "5.6 Not Found 404 - Unknown Service on Gateway",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/nonexistentmicroservice/api/data",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"nonexistentmicroservice",
+								"api",
+								"data"
+							]
+						},
+						"description": "Expected: 404 Not Found JSON ApiResponse from GatewayService."
+					}
+				},
+				{
+					"name": "5.7 Not Found 404 - Non-existent Resource ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{gatewayUrl}}/gateway/billingservice/api/bills/99999",
+							"host": [
+								"{{gatewayUrl}}"
+							],
+							"path": [
+								"gateway",
+								"billingservice",
+								"api",
+								"bills",
+								"99999"
+							]
+						},
+						"description": "Expected: 404 Not Found with ResourceNotFoundException response shape."
+					}
+				}
+			]
+		}
+	]
+}

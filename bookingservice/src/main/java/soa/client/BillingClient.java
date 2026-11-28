@@ -1,5 +1,6 @@
 package soa.client;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -12,12 +13,14 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 
 @Component
 public class BillingClient {
 
     private static final Logger logger = LoggerFactory.getLogger(BillingClient.class);
     private static final String SERVICE_URL = "http://billingservice";
+    private static final Duration TIMEOUT = Duration.ofSeconds(4);
 
     private final WebClient webClient;
 
@@ -36,14 +39,18 @@ public class BillingClient {
                     .bodyValue(billPayload)
                     .retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("✅ [BillingClient] Bill created successfully");
             return response;
         } catch (WebClientResponseException.NotFound e) {
             throw new ResourceNotFoundException("Billing service returned 404");
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [BillingClient] Error calling billingservice: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
             throw new BadRequestException("Error from billing service: " + e.getMessage());
+        } catch (Exception e) {
+            logger.error("❌ [BillingClient] Downstream call to billingservice failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Billing service unavailable: " + e.getMessage());
         }
     }
 
@@ -56,10 +63,16 @@ public class BillingClient {
                     .header("Authorization", "Bearer " + jwtToken)
                     .retrieve()
                     .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                    .timeout(TIMEOUT)
                     .block();
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.NotFound e) {
+            throw new ResourceNotFoundException("Bills not found for booking: " + bookingId);
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [BillingClient] Error fetching bills: {}", e.getMessage());
-            throw new BadRequestException("Error fetching bills from billing service: " + e.getMessage());
+            throw new BadRequestException("Error fetching bills: " + e.getMessage());
+        } catch (Exception e) {
+            logger.error("❌ [BillingClient] Downstream call to billingservice failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Billing service unavailable: " + e.getMessage());
         }
     }
 
@@ -74,14 +87,18 @@ public class BillingClient {
                     .bodyValue(Map.of("status", status))
                     .retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("✅ [BillingClient] Bill ID: {} status updated to: {}", billId, status);
             return response;
         } catch (WebClientResponseException.NotFound e) {
             throw new ResourceNotFoundException("Bill not found with id: " + billId);
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [BillingClient] Error updating bill status: {}", e.getMessage());
             throw new BadRequestException("Error updating bill status: " + e.getMessage());
+        } catch (Exception e) {
+            logger.error("❌ [BillingClient] Downstream call to billingservice failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Billing service unavailable: " + e.getMessage());
         }
     }
 
@@ -99,17 +116,18 @@ public class BillingClient {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("✅ [BillingClient] Invoice generated successfully via billingservice");
             return response;
         } catch (WebClientResponseException.NotFound e) {
             throw new ResourceNotFoundException("Billing service endpoint /api/invoices/generate/" + serviceRecordId + " not found");
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [BillingClient] Error from billingservice: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
             throw new BadRequestException("Error generating invoice from billing service: " + e.getResponseBodyAsString());
         } catch (Exception e) {
             logger.error("❌ [BillingClient] Downstream call to billingservice failed: {}", e.getMessage());
-            throw new BadRequestException("Downstream call to billingservice failed: " + e.getMessage());
+            throw new ServiceUnavailableException("Billing service unavailable: " + e.getMessage());
         }
     }
 }

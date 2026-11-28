@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
@@ -28,13 +29,31 @@ public class BookingController {
         this.service = service;
     }
 
+    private String getRoleFromPrincipal(Principal principal) {
+        String role = null;
+        if (principal instanceof org.springframework.security.core.Authentication auth) {
+            role = auth.getAuthorities().stream()
+                    .map(a -> a.getAuthority())
+                    .findFirst()
+                    .orElse(null);
+        } else if (org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication() != null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            role = auth.getAuthorities().stream()
+                    .map(a -> a.getAuthority())
+                    .findFirst()
+                    .orElse(null);
+        }
+        return role;
+    }
+
     // ✅ Create booking
     @PostMapping
     public ResponseEntity<ApiResponse<Booking>> createBooking(@Valid @RequestBody BookingRequestDTO dto,
                                                                Principal principal) {
-        logger.info("POST /api/bookings — Creating booking for user: {}", principal.getName());
-        String email = principal.getName();
-        Booking booking = service.createBooking(email, dto);
+        String email = principal != null ? principal.getName() : null;
+        String role = getRoleFromPrincipal(principal);
+        logger.info("POST /api/bookings — Creating booking for user: {}, role: {}", email, role);
+        Booking booking = service.createBooking(email, role, dto);
         logger.info("Booking created successfully with ID: {}", booking.getId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Booking created successfully", booking));
@@ -62,19 +81,28 @@ public class BookingController {
         return ResponseEntity.ok(ApiResponse.success("Bookings fetched successfully", bookings));
     }
 
+    // ✅ Get booking by ID
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<Booking>> getBookingById(@PathVariable Long id) {
+        logger.info("GET /api/bookings/{} — Fetching booking", id);
+        Booking booking = service.getBookingById(id);
+        return ResponseEntity.ok(ApiResponse.success("Booking fetched successfully", booking));
+    }
+
 
     // ✅ Update booking (partial update supported)
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Booking>> updateBooking(@PathVariable Long id,
-                                                               @RequestBody BookingRequestDTO dto) {
+                                                               @Valid @RequestBody BookingRequestDTO dto) {
         logger.info("PUT /api/bookings/{} — Updating booking", id);
         Booking updated = service.updateBooking(id, dto);
         logger.info("Booking ID: {} updated successfully", id);
         return ResponseEntity.ok(ApiResponse.success("Booking updated successfully", updated));
     }
 
-    // ✅ Delete booking by ID
+    // ✅ Delete booking by ID (Admin only)
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> deleteBooking(@PathVariable Long id) {
         logger.info("DELETE /api/bookings/{} — Deleting booking", id);
         service.deleteBooking(id);
@@ -82,8 +110,9 @@ public class BookingController {
         return ResponseEntity.ok(ApiResponse.success("Booking deleted successfully", "Booking with id " + id + " has been deleted"));
     }
 
-    // ✅ Complete booking (triggers Record + Billing updates via REST)
+    // ✅ Complete booking (Technician or Admin only)
     @PutMapping("/{id}/complete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
     public ResponseEntity<ApiResponse<Booking>> completeBooking(@PathVariable Long id,
                                                                HttpServletRequest request) {
         logger.info("PUT /api/bookings/{}/complete — Completing booking", id);

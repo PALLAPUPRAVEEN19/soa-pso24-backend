@@ -25,6 +25,9 @@ public class Users {
     @Column(name = "phone")
     String phone;
 
+    @Column(name = "experience")
+    String experience;
+
     public Users() {}
 
     public Long getId() {
@@ -69,5 +72,13 @@ public class Users {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getExperience() {
+        return experience;
+    }
+
+    public void setExperience(String experience) {
+        this.experience = experience;
     }
 }

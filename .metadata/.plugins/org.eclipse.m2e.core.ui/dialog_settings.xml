@@ -64,6 +64,7 @@
 	</section>
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="C:\section-7\skill01-soa\eurekaserver"/>
 			<item value="C:\section-7\soa-backend\servicerecordservice"/>
 			<item value="C:\section-7\soa-backend\eurekaserver"/>
 			<item value="C:\section-7\soa-backend\bookingservice"/>

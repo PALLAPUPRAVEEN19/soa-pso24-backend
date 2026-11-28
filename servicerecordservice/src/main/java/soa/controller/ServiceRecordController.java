@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
@@ -29,6 +30,7 @@ public class ServiceRecordController {
 
     // ✅ CREATE
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
     public ResponseEntity<ApiResponse<ServiceRecord>> createRecord(
             @Valid @RequestBody ServiceRecordDTO dto,
             HttpServletRequest request) {
@@ -101,6 +103,7 @@ public class ServiceRecordController {
 
     // ✅ UPDATE
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECHNICIAN')")
     public ResponseEntity<ApiResponse<ServiceRecord>> updateRecord(
             @PathVariable Long id,
             @Valid @RequestBody ServiceRecordDTO dto) {
@@ -115,6 +118,7 @@ public class ServiceRecordController {
 
     // ✅ DELETE (added for completeness)
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteRecord(@PathVariable Long id) {
 
         logger.info("Deleting service record ID: {}", id);

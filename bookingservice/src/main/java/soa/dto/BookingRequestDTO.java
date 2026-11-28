@@ -1,10 +1,11 @@
 package soa.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 
 public class BookingRequestDTO {
 
-    @NotBlank(message = "Vehicle number is required")
+    private Long vehicleId;
     private String vehicleNumber;
 
     @NotBlank(message = "Service type is required")
@@ -16,12 +17,23 @@ public class BookingRequestDTO {
     private String customerName;
     private String customerPhone;
     private String timeSlot;
+
+    @Positive(message = "Cost must be positive")
     private Double cost;
+
     private Long technicianId;
     private String technicianName;
     private String status;
 
     public BookingRequestDTO() {}
+
+    public Long getVehicleId() {
+        return vehicleId;
+    }
+
+    public void setVehicleId(Long vehicleId) {
+        this.vehicleId = vehicleId;
+    }
 
     public String getVehicleNumber() {
         return vehicleNumber;

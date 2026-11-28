@@ -4,7 +4,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import soa.dto.AuthResponseDTO;
+import soa.dto.RegisterRequestDTO;
 import soa.entity.Users;
+import soa.exception.BadRequestException;
 import soa.repository.UserRepository;
 import soa.util.JwtUtil;
 
@@ -26,10 +28,15 @@ public class AuthService {
     // REGISTER
     public String register(Users user) {
 
+        // Reject ADMIN self-registration
+        if (user.getRole() != null && (user.getRole().equalsIgnoreCase("ADMIN") || user.getRole().equalsIgnoreCase("ADMINISTRATOR"))) {
+            throw new BadRequestException("Self-registration as ADMIN is prohibited");
+        }
+
         Optional<Users> existing = repo.findByUserEmail(user.getUserEmail());
 
         if (existing.isPresent()) {
-            return "User already exists";
+            throw new BadRequestException("User already exists");
         }
 
         user.setPassword(encoder.encode(user.getPassword()));
@@ -41,6 +48,41 @@ public class AuthService {
         repo.save(user);
 
         return "User Registered Successfully";
+    }
+
+    public String register(RegisterRequestDTO dto) {
+        Users user = new Users();
+        user.setUserEmail(dto.getUserEmail());
+        user.setPassword(dto.getPassword());
+        user.setRole(dto.getRole());
+        user.setFullName(dto.getFullName());
+        user.setPhone(dto.getPhone());
+        user.setExperience(dto.getExperience());
+        return register(user);
+    }
+
+    /**
+     * NOTE: Hardcoding an admin credential is a reasonable simplification for an academic/demo project,
+     * but this login should never be used in a real production deployment!
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void initAdminUser() {
+        String adminEmail = "admin@precisionauto.com";
+        if (repo.findByUserEmail(adminEmail).isEmpty()) {
+            Users admin = new Users();
+            admin.setUserEmail(adminEmail);
+            admin.setPassword(encoder.encode("password123"));
+            admin.setRole("ADMIN");
+            admin.setFullName("System Administrator");
+            admin.setPhone("555-000-0000");
+            repo.save(admin);
+            System.out.println("==========================================================================");
+            System.out.println("🔑 SEEDED DEFAULT ADMIN USER ON STARTUP:");
+            System.out.println("   Email: " + adminEmail);
+            System.out.println("   Password: password123");
+            System.out.println("   Role: ADMIN");
+            System.out.println("==========================================================================");
+        }
     }
 
     // LOGIN
@@ -57,7 +99,7 @@ public class AuthService {
                         user.getRole()
                 );
 
-                return new AuthResponseDTO(token, user.getUserEmail(), user.getRole());
+                return new AuthResponseDTO(token, user.getUserEmail(), user.getRole(), user.getFullName());
             }
         }
 

@@ -1,5 +1,6 @@
 package soa.client;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -10,12 +11,14 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import soa.exception.BadRequestException;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 
 @Component
 public class RecordClient {
 
     private static final Logger logger = LoggerFactory.getLogger(RecordClient.class);
     private static final String SERVICE_URL = "http://servicerecordservice";
+    private static final Duration TIMEOUT = Duration.ofSeconds(4);
 
     private final WebClient webClient;
 
@@ -30,20 +33,24 @@ public class RecordClient {
                     .uri("/api/records/{id}", recordId);
 
             if (jwtToken != null && !jwtToken.isBlank()) {
-                spec = spec.header("Authorization", jwtToken.startsWith("Bearer ") ? jwtToken : "Bearer " + jwtToken);
+                spec.header("Authorization", jwtToken.startsWith("Bearer ") ? jwtToken : "Bearer " + jwtToken);
             }
 
             @SuppressWarnings("unchecked")
             Map<String, Object> response = spec.retrieve()
                     .bodyToMono(Map.class)
+                    .timeout(TIMEOUT)
                     .block();
             logger.info("✅ [RecordClient] Service record fetched successfully");
             return response;
         } catch (WebClientResponseException.NotFound e) {
             throw new ResourceNotFoundException("Service record not found with id: " + recordId);
-        } catch (WebClientResponseException e) {
+        } catch (WebClientResponseException.BadRequest e) {
             logger.error("❌ [RecordClient] Error fetching service record: {}", e.getMessage());
             throw new BadRequestException("Error fetching service record: " + e.getMessage());
+        } catch (Exception e) {
+            logger.error("❌ [RecordClient] Downstream call to servicerecordservice failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Service record service unavailable: " + e.getMessage());
         }
     }
 }

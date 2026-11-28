@@ -1,6 +1,7 @@
 package soa.dto;
 
 import java.time.LocalDate;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public class ServiceRecordDTO {
@@ -10,6 +11,8 @@ public class ServiceRecordDTO {
 
     private Long bookingId;
     private Long technicianId;
+
+    @NotBlank(message = "Work performed is required")
     private String workPerformed;
     private String partsUsed;
     private String serviceDetails;

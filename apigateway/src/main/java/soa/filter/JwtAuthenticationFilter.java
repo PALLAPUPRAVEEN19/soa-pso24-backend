@@ -28,8 +28,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        // ✅ Allow authentication / login endpoints without token
-        if (isPublicEndpoint(path)) {
+        // ✅ Allow OPTIONS preflight requests and authentication/login endpoints without token
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || isPublicEndpoint(path)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -65,7 +65,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void sendErrorResponse(HttpServletResponse response, HttpStatus status, String message) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        String json = String.format("{\"message\": \"%s\", \"status\": %d}", message, status.value());
+        String json = String.format("{\"success\":false,\"message\":\"%s\",\"data\":null,\"timestamp\":\"%s\",\"status\":%d}",
+                message, java.time.LocalDateTime.now(), status.value());
         response.getWriter().write(json);
     }
 }

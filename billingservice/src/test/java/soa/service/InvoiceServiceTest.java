@@ -21,6 +21,7 @@ import soa.client.BookingClient;
 import soa.client.RecordClient;
 import soa.entity.Invoice;
 import soa.exception.ResourceNotFoundException;
+import soa.exception.ServiceUnavailableException;
 import soa.repository.InvoiceRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -72,6 +73,25 @@ public class InvoiceServiceTest {
         assertEquals(50L, generated.getInvoiceId());
         assertEquals("GENERATED", generated.getStatus());
         verify(recordClient, times(1)).getServiceRecordById(eq(10L), eq("jwt-token"));
+    }
+
+    @Test
+    void testGenerateInvoice_RecordNotFound_ThrowsException() {
+        when(recordClient.getServiceRecordById(eq(99L), eq("jwt-token"))).thenReturn(null);
+
+        assertThrows(ResourceNotFoundException.class, () -> {
+            invoiceService.generateInvoice(99L, "jwt-token");
+        });
+    }
+
+    @Test
+    void testGenerateInvoice_DownstreamRecordFailure_ThrowsServiceUnavailable() {
+        doThrow(new ServiceUnavailableException("Record service down"))
+                .when(recordClient).getServiceRecordById(eq(10L), eq("jwt-token"));
+
+        assertThrows(ServiceUnavailableException.class, () -> {
+            invoiceService.generateInvoice(10L, "jwt-token");
+        });
     }
 
     @Test

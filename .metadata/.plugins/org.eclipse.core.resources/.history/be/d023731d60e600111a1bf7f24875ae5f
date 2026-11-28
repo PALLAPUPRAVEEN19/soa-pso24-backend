@@ -1,0 +1,26 @@
+
+spring.application.name=billingservice
+server.port=8084
+
+# Eureka Configuration
+eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
+eureka.instance.prefer-ip-address=true
+eureka.instance.instance-id=${spring.application.name}:${server.port}:${random.value}
+
+# Database Configuration
+spring.datasource.url=jdbc:postgresql://localhost:5433/pso-24
+spring.datasource.username=postgres
+spring.datasource.password=root
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# JPA Configuration
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+
+# JWT Configuration
+jwt.secret=mysecretkeymysecretkeymysecretkey
+
+# Logging Configuration
+logging.level.soa=INFO
+logging.level.org.springframework.web=INFO

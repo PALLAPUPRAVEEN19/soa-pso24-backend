@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
+import soa.dto.AvailabilityResponseDTO;
 import soa.dto.BookingRequestDTO;
 import soa.entity.Booking;
 import soa.service.BookingService;
@@ -46,14 +47,24 @@ public class BookingController {
         return role;
     }
 
+    // ✅ Check slot availability for a date (any authenticated user)
+    @GetMapping("/availability")
+    public ResponseEntity<ApiResponse<AvailabilityResponseDTO>> getAvailability(@RequestParam String date) {
+        logger.info("GET /api/bookings/availability?date={}", date);
+        AvailabilityResponseDTO availability = service.getAvailability(date);
+        return ResponseEntity.ok(ApiResponse.success("Availability fetched successfully", availability));
+    }
+
     // ✅ Create booking
     @PostMapping
     public ResponseEntity<ApiResponse<Booking>> createBooking(@Valid @RequestBody BookingRequestDTO dto,
-                                                               Principal principal) {
+                                                               Principal principal,
+                                                               HttpServletRequest request) {
         String email = principal != null ? principal.getName() : null;
         String role = getRoleFromPrincipal(principal);
+        String jwtToken = request.getHeader("Authorization");
         logger.info("POST /api/bookings — Creating booking for user: {}, role: {}", email, role);
-        Booking booking = service.createBooking(email, role, dto);
+        Booking booking = service.createBooking(email, role, dto, jwtToken);
         logger.info("Booking created successfully with ID: {}", booking.getId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Booking created successfully", booking));
@@ -93,9 +104,11 @@ public class BookingController {
     // ✅ Update booking (partial update supported)
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Booking>> updateBooking(@PathVariable Long id,
-                                                               @Valid @RequestBody BookingRequestDTO dto) {
+                                                               @Valid @RequestBody BookingRequestDTO dto,
+                                                               HttpServletRequest request) {
         logger.info("PUT /api/bookings/{} — Updating booking", id);
-        Booking updated = service.updateBooking(id, dto);
+        String jwtToken = request.getHeader("Authorization");
+        Booking updated = service.updateBooking(id, dto, jwtToken);
         logger.info("Booking ID: {} updated successfully", id);
         return ResponseEntity.ok(ApiResponse.success("Booking updated successfully", updated));
     }

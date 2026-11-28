@@ -1,19 +1,33 @@
 package soa.service;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import soa.client.AuthClient;
 import soa.client.RecordClient;
 import soa.client.BillingClient;
+import soa.dto.AvailabilityResponseDTO;
 import soa.dto.BookingRequestDTO;
+import soa.dto.SlotAvailabilityDTO;
+import soa.dto.SlotSuggestionDTO;
+import soa.dto.TechnicianInfoDTO;
 import soa.entity.Booking;
 import soa.exception.BadRequestException;
+import soa.exception.ConflictException;
 import soa.exception.ResourceNotFoundException;
 import soa.exception.ServiceUnavailableException;
 import soa.repository.BookingRepository;
@@ -31,21 +45,60 @@ public class BookingService {
     private final VehicleRepository vehicleRepository;
     private final RecordClient recordClient;
     private final BillingClient billingClient;
+    private final AuthClient authClient;
+
+    @Value("${garage.bays:3}")
+    private int totalBays = 3;
+
+    @Value("#{'${garage.slots:08:30 AM,10:00 AM,01:30 PM,03:30 PM}'.split(',')}")
+    private List<String> configuredSlots = List.of("08:30 AM", "10:00 AM", "01:30 PM", "03:30 PM");
 
     public BookingService(BookingRepository repo,
             VehicleRepository vehicleRepository,
             RecordClient recordClient, BillingClient billingClient) {
+        this(repo, vehicleRepository, recordClient, billingClient, null);
+    }
+
+    @Autowired
+    public BookingService(BookingRepository repo,
+            VehicleRepository vehicleRepository,
+            RecordClient recordClient, BillingClient billingClient, AuthClient authClient) {
         this.repo = repo;
         this.vehicleRepository = vehicleRepository;
         this.recordClient = recordClient;
         this.billingClient = billingClient;
+        this.authClient = authClient;
+    }
+
+    public AvailabilityResponseDTO getAvailability(String dateStr) {
+        LocalDate parsedDate = parseAndValidateFutureOrTodayDate(dateStr);
+        String normalizedDate = parsedDate.toString();
+
+        List<Booking> activeOnDate = repo.findActiveByDate(normalizedDate);
+        Map<String, Long> bookedBySlot = activeOnDate.stream()
+                .filter(b -> b.getTimeSlot() != null)
+                .collect(Collectors.groupingBy(b -> b.getTimeSlot().trim(), Collectors.counting()));
+
+        List<SlotAvailabilityDTO> slots = new ArrayList<>();
+        for (String rawSlot : configuredSlots) {
+            String slot = rawSlot.trim();
+            long booked = bookedBySlot.getOrDefault(slot, 0L);
+            long free = Math.max(0L, totalBays - booked);
+            slots.add(new SlotAvailabilityDTO(slot, totalBays, booked, free, free > 0));
+        }
+        return new AvailabilityResponseDTO(normalizedDate, slots);
     }
 
     public Booking createBooking(String email, BookingRequestDTO dto) {
-        return createBooking(email, null, dto);
+        return createBooking(email, null, dto, null);
     }
 
     public Booking createBooking(String email, String role, BookingRequestDTO dto) {
+        return createBooking(email, role, dto, null);
+    }
+
+    @Transactional
+    public Booking createBooking(String email, String role, BookingRequestDTO dto, String jwtToken) {
         if (email == null || email.isBlank()) {
             throw new BadRequestException("User email is required for booking");
         }
@@ -98,12 +151,14 @@ public class BookingService {
         if (dto.getDate() == null || dto.getDate().isBlank()) {
             throw new BadRequestException("Booking date is required");
         }
+        LocalDate parsedDate = parseAndValidateFutureOrTodayDate(dto.getDate());
+        String normalizedDate = parsedDate.toString();
 
-        if (repo.existsByVehicleNumberAndDate(vehicleNumber, dto.getDate())) {
+        if (repo.existsByVehicleNumberAndDate(vehicleNumber, normalizedDate)) {
             logger.warn("[BookingService] Duplicate booking detected for vehicle: {} on date: {}",
-                    vehicleNumber, dto.getDate());
+                    vehicleNumber, normalizedDate);
             throw new BadRequestException(
-                    "Slot already booked for vehicle " + vehicleNumber + " on " + dto.getDate());
+                    "Slot already booked for vehicle " + vehicleNumber + " on " + normalizedDate);
         }
 
         Booking booking = new Booking();
@@ -119,14 +174,20 @@ public class BookingService {
             booking.setYear(vehicle.getYear());
         }
 
+        String timeSlot = dto.getTimeSlot() != null ? dto.getTimeSlot().trim() : null;
         booking.setServiceType(dto.getServiceType());
-        booking.setDate(dto.getDate());
+        booking.setDate(normalizedDate);
         booking.setCustomerName(dto.getCustomerName());
         booking.setCustomerPhone(dto.getCustomerPhone());
-        booking.setTimeSlot(dto.getTimeSlot());
+        booking.setTimeSlot(timeSlot);
         booking.setCost(dto.getCost());
         booking.setTechnicianId(dto.getTechnicianId());
         booking.setTechnicianName(dto.getTechnicianName());
+
+        if (timeSlot != null && !timeSlot.isBlank()) {
+            validateCapacityAndAssignTechnician(booking, normalizedDate, timeSlot, null, jwtToken,
+                    dto.getTechnicianId(), dto.getTechnicianName());
+        }
 
         if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
             booking.setStatus(dto.getStatus());
@@ -231,25 +292,184 @@ public class BookingService {
 
 
     public Booking updateBooking(Long id, BookingRequestDTO dto) {
+        return updateBooking(id, dto, null);
+    }
+
+    @Transactional
+    public Booking updateBooking(Long id, BookingRequestDTO dto, String jwtToken) {
         logger.info("[BookingService] Updating booking with ID: {}", id);
 
         Booking existing = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
 
-        if (dto.getVehicleNumber() != null) existing.setVehicleNumber(dto.getVehicleNumber());
+        String targetDate = dto.getDate() != null ? dto.getDate() : existing.getDate();
+        LocalDate parsedDate = parseAndValidateFutureOrTodayDate(targetDate);
+        String normalizedDate = parsedDate.toString();
+
+        String targetSlot = dto.getTimeSlot() != null ? dto.getTimeSlot().trim() : existing.getTimeSlot();
+        String targetVehicleNumber = dto.getVehicleNumber() != null
+                ? dto.getVehicleNumber().trim().toUpperCase()
+                : existing.getVehicleNumber();
+
+        if (targetVehicleNumber != null && repo.existsByVehicleNumberAndDateAndIdNot(targetVehicleNumber, normalizedDate, id)) {
+            throw new BadRequestException(
+                    "Slot already booked for vehicle " + targetVehicleNumber + " on " + normalizedDate);
+        }
+
+        Long targetTechId = dto.getTechnicianId() != null ? dto.getTechnicianId() : existing.getTechnicianId();
+        String targetTechName = (dto.getTechnicianName() != null && !dto.getTechnicianName().isBlank())
+                ? dto.getTechnicianName().trim()
+                : existing.getTechnicianName();
+
+        if (dto.getVehicleNumber() != null) existing.setVehicleNumber(targetVehicleNumber);
         if (dto.getServiceType() != null) existing.setServiceType(dto.getServiceType());
-        if (dto.getDate() != null) existing.setDate(dto.getDate());
+        if (dto.getDate() != null) existing.setDate(normalizedDate);
         if (dto.getCustomerName() != null) existing.setCustomerName(dto.getCustomerName());
         if (dto.getCustomerPhone() != null) existing.setCustomerPhone(dto.getCustomerPhone());
-        if (dto.getTimeSlot() != null) existing.setTimeSlot(dto.getTimeSlot());
+        if (dto.getTimeSlot() != null) existing.setTimeSlot(targetSlot);
         if (dto.getCost() != null) existing.setCost(dto.getCost());
         if (dto.getTechnicianId() != null) existing.setTechnicianId(dto.getTechnicianId());
         if (dto.getTechnicianName() != null) existing.setTechnicianName(dto.getTechnicianName());
         if (dto.getStatus() != null) existing.setStatus(dto.getStatus());
 
+        if (targetSlot != null && !targetSlot.isBlank()) {
+            validateCapacityAndAssignTechnician(existing, normalizedDate, targetSlot, id, jwtToken,
+                    targetTechId, targetTechName);
+        }
+
         Booking updated = repo.save(existing);
         logger.info("[BookingService] Booking ID: {} updated successfully", id);
         return updated;
+    }
+
+    private LocalDate parseAndValidateFutureOrTodayDate(String dateStr) {
+        if (dateStr == null || dateStr.isBlank()) {
+            throw new BadRequestException("Date is required (YYYY-MM-DD)");
+        }
+        LocalDate parsed;
+        try {
+            parsed = LocalDate.parse(dateStr.trim());
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("Invalid date format. Expected YYYY-MM-DD");
+        }
+        if (parsed.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Past dates are not allowed: " + parsed);
+        }
+        return parsed;
+    }
+
+    private void validateCapacityAndAssignTechnician(Booking booking, String date, String timeSlot,
+                                                     Long excludeId, String jwtToken,
+                                                     Long requestedTechId, String requestedTechName) {
+        repo.acquireSlotLock(date + "|" + timeSlot);
+
+        long booked = (excludeId == null)
+                ? repo.countActiveByDateAndTimeSlot(date, timeSlot)
+                : repo.countActiveByDateAndTimeSlotExcludingId(date, timeSlot, excludeId);
+
+        if (booked >= totalBays) {
+            List<SlotSuggestionDTO> suggestions = findNextFreeSlots(LocalDate.parse(date), timeSlot, excludeId);
+            throw new ConflictException(
+                    "No bays available for " + date + " at " + timeSlot + ". Next available slots are attached.",
+                    Map.of("suggestedSlots", suggestions));
+        }
+
+        boolean hasTechId = requestedTechId != null;
+        boolean hasTechName = requestedTechName != null && !requestedTechName.isBlank();
+
+        if (hasTechId || hasTechName) {
+            boolean techConflict;
+            if (hasTechId) {
+                techConflict = (excludeId == null)
+                        ? repo.existsActiveByDateAndTimeSlotAndTechnicianId(date, timeSlot, requestedTechId)
+                        : repo.existsActiveByDateAndTimeSlotAndTechnicianIdExcludingId(date, timeSlot, requestedTechId, excludeId);
+            } else {
+                techConflict = (excludeId == null)
+                        ? repo.existsActiveByDateAndTimeSlotAndTechnicianName(date, timeSlot, requestedTechName.trim())
+                        : repo.existsActiveByDateAndTimeSlotAndTechnicianNameExcludingId(date, timeSlot, requestedTechName.trim(), excludeId);
+            }
+            if (techConflict) {
+                throw new ConflictException("Technician is already booked for " + date + " at " + timeSlot);
+            }
+        } else {
+            autoAssignTechnician(booking, date, timeSlot, excludeId, jwtToken);
+        }
+    }
+
+    private void autoAssignTechnician(Booking booking, String date, String timeSlot, Long excludeId, String jwtToken) {
+        if (authClient == null) {
+            logger.warn("[BookingService] AuthClient not configured; leaving booking unassigned");
+            return;
+        }
+        List<TechnicianInfoDTO> technicians = authClient.getTechnicians(jwtToken);
+        if (technicians == null) {
+            logger.warn("[BookingService] authservice unavailable; leaving booking unassigned for {} {}", date, timeSlot);
+            return;
+        }
+        if (technicians.isEmpty()) {
+            logger.warn("[BookingService] No technicians returned by authservice; leaving booking unassigned");
+            return;
+        }
+
+        List<Booking> activeOnDate = repo.findActiveByDate(date).stream()
+                .filter(b -> excludeId == null || !excludeId.equals(b.getId()))
+                .toList();
+
+        Set<Long> busyTechIds = activeOnDate.stream()
+                .filter(b -> b.getTimeSlot() != null && b.getTimeSlot().trim().equalsIgnoreCase(timeSlot))
+                .map(Booking::getTechnicianId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+
+        Map<Long, Long> dailyLoadByTechId = activeOnDate.stream()
+                .filter(b -> b.getTechnicianId() != null)
+                .collect(Collectors.groupingBy(Booking::getTechnicianId, Collectors.counting()));
+
+        TechnicianInfoDTO chosen = technicians.stream()
+                .filter(t -> t.getId() != null && !busyTechIds.contains(t.getId()))
+                .min(Comparator
+                        .comparingLong((TechnicianInfoDTO t) -> dailyLoadByTechId.getOrDefault(t.getId(), 0L))
+                        .thenComparingLong(TechnicianInfoDTO::getId))
+                .orElse(null);
+
+        if (chosen == null) {
+            throw new ConflictException("No technicians available for " + date + " at " + timeSlot);
+        }
+
+        booking.setTechnicianId(chosen.getId());
+        String name = (chosen.getFullName() != null && !chosen.getFullName().isBlank())
+                ? chosen.getFullName()
+                : chosen.getEmail();
+        booking.setTechnicianName(name);
+    }
+
+    private List<SlotSuggestionDTO> findNextFreeSlots(LocalDate startDate, String fullSlot, Long excludeId) {
+        List<SlotSuggestionDTO> suggestions = new ArrayList<>();
+        for (int dayOffset = 0; dayOffset <= 30 && suggestions.size() < 3; dayOffset++) {
+            LocalDate candidateDate = startDate.plusDays(dayOffset);
+            String dateStr = candidateDate.toString();
+            List<Booking> active = repo.findActiveByDate(dateStr);
+            Map<String, Long> counts = active.stream()
+                    .filter(b -> excludeId == null || !excludeId.equals(b.getId()))
+                    .filter(b -> b.getTimeSlot() != null)
+                    .collect(Collectors.groupingBy(b -> b.getTimeSlot().trim(), Collectors.counting()));
+
+            for (String rawSlot : configuredSlots) {
+                String slot = rawSlot.trim();
+                if (dayOffset == 0 && slot.equalsIgnoreCase(fullSlot)) {
+                    continue;
+                }
+                long booked = counts.getOrDefault(slot, 0L);
+                long free = totalBays - booked;
+                if (free > 0) {
+                    suggestions.add(new SlotSuggestionDTO(dateStr, slot, free));
+                    if (suggestions.size() == 3) {
+                        break;
+                    }
+                }
+            }
+        }
+        return suggestions;
     }
 
     public void deleteBooking(Long id) {

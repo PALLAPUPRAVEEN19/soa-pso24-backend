@@ -90,14 +90,16 @@ public class GatewayController {
 
     private String extractEndpoint(HttpServletRequest request, String service) {
         String path = request.getRequestURI();
+        String query = request.getQueryString();
         int serviceIndex = path.indexOf("/" + service);
+        String endpoint = path;
         if (serviceIndex != -1) {
             String subPath = path.substring(serviceIndex + service.length() + 1);
             if (subPath.startsWith("/")) {
                 subPath = subPath.substring(1);
             }
-            return subPath;
+            endpoint = subPath;
         }
-        return path;
+        return (query != null && !query.isBlank()) ? endpoint + "?" + query : endpoint;
     }
 }

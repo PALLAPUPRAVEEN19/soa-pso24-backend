@@ -5,11 +5,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import soa.dto.ApiResponse;
 import soa.dto.AuthResponseDTO;
 import soa.dto.LoginRequestDTO;
 import soa.dto.RegisterRequestDTO;
+import soa.dto.TechnicianDTO;
 import soa.service.AuthService;
 
 @RestController
@@ -44,5 +47,10 @@ public class AuthController {
     @GetMapping("/test")
     public ResponseEntity<ApiResponse<String>> test(Authentication auth) {
         return ResponseEntity.ok(ApiResponse.success("JWT test successful", "JWT Working for: " + auth.getName()));
+    }
+
+    @GetMapping("/technicians")
+    public ResponseEntity<ApiResponse<List<TechnicianDTO>>> getTechnicians() {
+        return ResponseEntity.ok(ApiResponse.success("Technicians fetched successfully", service.getTechnicians()));
     }
 }

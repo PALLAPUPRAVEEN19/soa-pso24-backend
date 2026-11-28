@@ -5,11 +5,13 @@ import org.springframework.stereotype.Service;
 
 import soa.dto.AuthResponseDTO;
 import soa.dto.RegisterRequestDTO;
+import soa.dto.TechnicianDTO;
 import soa.entity.Users;
 import soa.exception.BadRequestException;
 import soa.repository.UserRepository;
 import soa.util.JwtUtil;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -104,5 +106,11 @@ public class AuthService {
         }
 
         return null;
+    }
+
+    public List<TechnicianDTO> getTechnicians() {
+        return repo.findByRoleIgnoreCaseOrderByIdAsc("TECHNICIAN").stream()
+                .map(u -> new TechnicianDTO(u.getId(), u.getUserEmail(), u.getFullName(), u.getExperience()))
+                .toList();
     }
 }

@@ -1,0 +1,30 @@
+# Eclipse workspace
+.metadata/
+.settings/
+.project
+.classpath
+
+# Maven generated files
+**/target/
+
+# Logs
+*.log
+
+# IDE files
+.idea/
+*.iml
+
+# Misc
+HELP.md
+node_modules/
+target/
+.metadata/
+.settings/
+.classpath
+.project
+.idea/
+*.iml
+*.log
+HELP.md
+node_modules/
+dist/

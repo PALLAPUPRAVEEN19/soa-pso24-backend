@@ -204,4 +204,44 @@ public class BookingControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
+
+    @Test
+    void testGetAvailability_WithoutToken_ReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/bookings/availability").param("date", LocalDate.now().plusDays(1).toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void testGetAvailability_WithCustomerToken_ReturnsCountsOnly() throws Exception {
+        String token = jwtUtil.generateToken("user@example.com", "CUSTOMER");
+        String tomorrow = LocalDate.now().plusDays(1).toString();
+        Booking b = new Booking();
+        b.setTimeSlot("10:00 AM");
+        b.setCustomerName("Secret Name");
+        when(bookingRepository.findActiveByDate(tomorrow)).thenReturn(List.of(b));
+
+        mockMvc.perform(get("/api/bookings/availability")
+                        .param("date", tomorrow)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.date").value(tomorrow))
+                .andExpect(jsonPath("$.data.slots[1].timeSlot").value("10:00 AM"))
+                .andExpect(jsonPath("$.data.slots[1].totalBays").value(3))
+                .andExpect(jsonPath("$.data.slots[1].booked").value(1))
+                .andExpect(jsonPath("$.data.slots[1].freeBays").value(2))
+                .andExpect(jsonPath("$.data.slots[1].available").value(true));
+    }
+
+    @Test
+    void testGetAvailability_PastDate_ReturnsBadRequest() throws Exception {
+        String token = jwtUtil.generateToken("user@example.com", "CUSTOMER");
+        String yesterday = LocalDate.now().minusDays(1).toString();
+
+        mockMvc.perform(get("/api/bookings/availability")
+                        .param("date", yesterday)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
 }

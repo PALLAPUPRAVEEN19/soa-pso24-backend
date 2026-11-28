@@ -14,17 +14,15 @@
 .idea/
 *.iml
 
+# Environment secrets
+.env
+.env.*
+!.env.example
+
 # Misc
 HELP.md
 node_modules/
 target/
-.metadata/
-.settings/
-.classpath
-.project
-.idea/
-*.iml
-*.log
-HELP.md
-node_modules/
 dist/
+*.exec
+*.zip

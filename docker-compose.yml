@@ -1,0 +1,156 @@
+services:
+  eurekaserver:
+    build:
+      context: ./eurekaserver
+      dockerfile: Dockerfile
+    container_name: garage-eurekaserver
+    ports:
+      - "8761:8761"
+    environment:
+      - PORT=8761
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8761 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  authservice:
+    build:
+      context: ./authservice
+      dockerfile: Dockerfile
+    container_name: garage-authservice
+    ports:
+      - "8081:8081"
+    env_file:
+      - .env
+    environment:
+      - PORT=8081
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eurekaserver:8761/eureka/
+    depends_on:
+      eurekaserver:
+        condition: service_healthy
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8081 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  bookingservice:
+    build:
+      context: ./bookingservice
+      dockerfile: Dockerfile
+    container_name: garage-bookingservice
+    ports:
+      - "8082:8082"
+    env_file:
+      - .env
+    environment:
+      - PORT=8082
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eurekaserver:8761/eureka/
+    depends_on:
+      eurekaserver:
+        condition: service_healthy
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8082 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  servicerecordservice:
+    build:
+      context: ./servicerecordservice
+      dockerfile: Dockerfile
+    container_name: garage-servicerecordservice
+    ports:
+      - "8083:8083"
+    env_file:
+      - .env
+    environment:
+      - PORT=8083
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eurekaserver:8761/eureka/
+    depends_on:
+      eurekaserver:
+        condition: service_healthy
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8083 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  billingservice:
+    build:
+      context: ./billingservice
+      dockerfile: Dockerfile
+    container_name: garage-billingservice
+    ports:
+      - "8084:8084"
+    env_file:
+      - .env
+    environment:
+      - PORT=8084
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eurekaserver:8761/eureka/
+    depends_on:
+      eurekaserver:
+        condition: service_healthy
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8084 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  apigateway:
+    build:
+      context: ./apigateway
+      dockerfile: Dockerfile
+    container_name: garage-apigateway
+    ports:
+      - "8010:8010"
+    env_file:
+      - .env
+    environment:
+      - PORT=8010
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eurekaserver:8761/eureka/
+    depends_on:
+      eurekaserver:
+        condition: service_healthy
+      authservice:
+        condition: service_healthy
+      bookingservice:
+        condition: service_healthy
+      servicerecordservice:
+        condition: service_healthy
+      billingservice:
+        condition: service_healthy
+    networks:
+      - garage-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8010 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+networks:
+  garage-net:
+    driver: bridge
